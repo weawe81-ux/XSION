@@ -1113,7 +1113,7 @@
   function renderCanvas(report) {
     // 画像は横長。31日×約104px、ラベル欄164px。
     const left = 160, cw = 105, rh = 56, titleH = 88, footerH = 52;
-    const labels = ['日付','曜日','出勤','退勤','拘束時間','食事休憩','実労働',
+    const labels = ['日付','曜日','出勤','退勤','拘束時間','食事休憩','実働/年休',
       '累計','基本時間','基本累計','差引','時間外累計','他部署応援等'];
     const height = titleH + labels.length * rh + footerH;
     const width = left + cw * report.count;
