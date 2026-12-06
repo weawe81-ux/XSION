@@ -1006,6 +1006,13 @@
 
   const ANNUAL_KEY='xsion-v56-annual-days';
   const ANNUAL_LAST='xsion-annual-last-month-v518:';
+  // 年休保存は画面ごとに表示が変わり得る氏名ではなく、ログインIDで統一する。
+  function annualIdentity() {
+    const id=String(document.querySelector('#headLoginUserId')?.value ||
+      document.querySelector('#user-account')?.value || '').trim();
+    if(!id)throw Error('ログインIDを確認できません。年休指定の混同を防ぐため停止しました。');
+    return 'uid:'+id;
+  }
   const annualKey=(month,person)=>ANNUAL_KEY+':'+month+':'+person;
   function readAnnualDays(month,person) {
     try { const saved=JSON.parse(localStorage.getItem(annualKey(month,person))||'{}');
@@ -1013,8 +1020,15 @@
   }
   function editAnnualDays() {
     try {
-      const raw=readMonth(), {person}=readSettings();
+      const raw=readMonth(), person=annualIdentity();
       const saved=readAnnualDays(raw.month,person);
+      // 旧版でログイン氏名をキーに保存した指定があれば、同一画面でだけ安全に移行。
+      const legacyName=detectPerson();
+      if(legacyName && legacyName!==person) {
+        const legacy=readAnnualDays(raw.month,legacyName);
+        for(const key of Object.keys(legacy))if(legacy[key]===true)saved[key]=true;
+      }
+      localStorage.setItem(annualKey(raw.month,person),JSON.stringify(saved));
       localStorage.setItem(ANNUAL_LAST+person,raw.month);
       const holder=document.getElementById(PANEL_ID+'-annual-editor');
       holder.replaceChildren();holder.style.display='block';
@@ -1271,7 +1285,7 @@
       const raw = readMonth();
       const {person, rest, base} = readSettings(true);
       const overrides = getOverrides(raw.month, person);
-      const report = calculate(raw, rest, base, person, overrides, readAnnualDays(raw.month, person));
+      const report = calculate(raw, rest, base, person, overrides, readAnnualDays(raw.month, annualIdentity()));
       const canvas = renderCanvas(report);
       document.getElementById(OVERLAY_ID)?.remove();
       const overlay = document.createElement('div');overlay.id=OVERLAY_ID;
@@ -1345,7 +1359,7 @@
       target.scrollIntoView({block:'nearest',behavior:'smooth'});
   }
   function annualSelection() {
-    const {person}=readSettings();
+    const person=annualIdentity();
     const month=localStorage.getItem(ANNUAL_LAST+person);
     if(!/^20\d{2}\/(0[1-9]|1[012])$/.test(month||''))
       throw Error('月間タイムカードで「年休」を開き、取得日を選択してください。');
