@@ -1942,6 +1942,7 @@
   // 保存用：却下だけなら再保存対象。未申請・進行中・承認などは既存として除外。
   function startDraft() {
     if (attendance.isRunning()) return alert('勤怠変更中です。完了後に残業届を操作してください。');
+    if (!['idle','complete','stopped'].includes(annualRun.phase)) return alert('年休一時保存の処理中です。');
     if (s.phase !== 'idle' && s.phase !== 'complete') return alert('進行中の処理があります。');
     let items;
     try { items = getItems(); } catch (e) { return alert(e.message); }
@@ -1963,6 +1964,7 @@
   // 提出用：一時保存済み（未申請）だけを開く。却下・進行中・承認は対象外。
   function startSubmit() {
     if (attendance.isRunning()) return alert('勤怠変更中です。完了後に残業届を操作してください。');
+    if (!['idle','complete','stopped'].includes(annualRun.phase)) return alert('年休一時保存の処理中です。');
     if (s.phase !== 'idle' && s.phase !== 'complete') return alert('進行中の処理があります。');
     let items;
     try { items = getItems(); } catch (e) { return alert(e.message); }
@@ -2197,6 +2199,7 @@
     mk('② 月間集計', scan);
     mk('③ 一括一時保存', startDraft, 'xsion-v4-draft');
     mk('年休一括一時保存', startAnnualDraft, 'xsion-v518-annual-draft');
+    mk('年休停止', ()=>{if(!['idle','complete','stopped'].includes(annualRun.phase))annualFail('手動停止しました。')});
     mk('④ 一括正式申請', startSubmit, 'xsion-v4-submit');
     mk('残業停止', pause);
     mk('残業再開', resume, 'xsion-v4-resume');
@@ -2287,7 +2290,7 @@
         p.style.top = Math.max(0, Math.min(innerHeight - 45, pos.y)) + 'px';
       }
     } catch (_) {}
-    renderPairs(); renderReasons(); draw(); attendance.draw();
+    renderPairs(); renderReasons(); draw(); annualDraw(); attendance.draw();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
   else mount();
