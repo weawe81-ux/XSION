@@ -1,0 +1,60 @@
+name: XSION /login connection probe (one-shot)
+on:
+  push:
+    paths:
+      - '.github/workflows/xsion_login_url_probe_once.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Access login URL without credentials
+        shell: bash
+        run: |
+          set -uo pipefail
+          TARGET='https://xsion-service.com/nagashimaresort/login'
+          echo "PROBE=anonymous-only"
+          HTTP_CODE=$(curl -sS -L --max-time 20 --max-redirs 3 -o /tmp/page.html -w '%{http_code}' "$TARGET")
+          CURL_EXIT=$?
+          echo "CURL_EXIT=$CURL_EXIT"
+          echo "HTTP_STATUS=$HTTP_CODE"
+          if command -v google-chrome >/dev/null 2>&1; then
+            CHROME=google-chrome
+          elif command -v chromium >/dev/null 2>&1; then
+            CHROME=chromium
+          else
+            echo "CHROME_INSTALLED=false"
+            exit 0
+          fi
+          timeout 35s "$CHROME" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-extensions --dump-dom "$TARGET" > /tmp/browser.html 2>/dev/null
+          CHROME_EXIT=$?
+          echo "CHROME_EXIT=$CHROME_EXIT"
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          class Probe(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.password=False
+                  self.title=False
+                  self.in_title=False
+                  self.title_text=''
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='input' and a.get('type','').lower()=='password':
+                      self.password=True
+                  if tag=='title': self.in_title=True
+              def handle_endtag(self,tag):
+                  if tag=='title': self.in_title=False
+              def handle_data(self,data):
+                  if self.in_title: self.title_text+=data
+          s=Path('/tmp/browser.html').read_text(errors='replace')
+          p=Probe()
+          p.feed(s)
+          print('BROWSER_BYTES='+str(len(s)))
+          print('PAGE_TITLE='+p.title_text.strip()[:100])
+          print('PASSWORD_INPUT_VISIBLE_IN_HTML='+str(p.password))
+          print('IS_403_TITLE='+str('403' in p.title_text))
+          PY
