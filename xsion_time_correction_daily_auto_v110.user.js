@@ -800,7 +800,8 @@
             run();
 
         } catch (error) {
-            alert(error.message);
+            if(!auto) alert(error.message);
+            else console.warn('[XSION日次時間修正]',error.message);
         }
     }
 
