@@ -1,0 +1,54 @@
+name: XSION connectivity probe (one-shot)
+on:
+  push:
+    paths:
+      - '.github/workflows/xsion_access_probe_once.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-login-page-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check HTTPS and headless browser without credentials
+        shell: bash
+        env:
+          URL: https://xsion-service.com/nagashimaresort
+        run: |
+          set -uo pipefail
+          echo "Testing anonymous access only; no credentials, no form submission."
+          echo "TARGET_HOST=xsion-service.com"
+          set +e
+          HTTP_CODE=$(curl --max-time 20 -L --max-redirs 4 --silent --output /tmp/xsion_probe_body.html --write-out '%{http_code}' "$URL")
+          CURL_STATUS=$?
+          set -e
+          echo "CURL_EXIT=$CURL_STATUS"
+          echo "HTTP_STATUS=$HTTP_CODE"
+          if command -v google-chrome >/dev/null 2>&1; then
+            CHROME=google-chrome
+          elif command -v chromium >/dev/null 2>&1; then
+            CHROME=chromium
+          else
+            echo "BROWSER_STATUS=not-installed"
+            exit 0
+          fi
+          set +e
+          timeout 35s "$CHROME" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run --disable-extensions --dump-dom "$URL" > /tmp/xsion_probe_browser.html 2>/tmp/xsion_probe_browser.err
+          BROWSER_EXIT=$?
+          set -e
+          echo "BROWSER_EXIT=$BROWSER_EXIT"
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path('/tmp/xsion_probe_browser.html')
+          html=p.read_text(errors='replace') if p.exists() else ''
+          title=re.search(r'<title[^>]*>(.*?)</title>',html,flags=re.I|re.S)
+          print('BROWSER_HTML_BYTES='+str(len(html)))
+          if title:
+              t=re.sub(r'\s+',' ',title.group(1))[:100]
+              print('PAGE_TITLE='+t)
+          print('LOGIN_FORM_MARKER='+str(bool(re.search(r'type=["\']password["\']|ログイン|login',html,re.I))))
+          print('CHROME_NETWORK_ERROR='+str(bool(re.search(r'ERR_CONNECTION|ERR_NAME_NOT_RESOLVED|ERR_TIMED_OUT',html,re.I))))
+          PY
+          echo "Probe complete. This job did not authenticate or modify attendance."
