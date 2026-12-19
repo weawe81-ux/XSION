@@ -518,10 +518,10 @@
                             recognizedEnd === item.out[1];
 
                         // この記録はタイムアウト時にも表示する。
-                        seen += ` / 読取 ${recognizedStart === null ? 'inconnu' : format(recognizedStart)}` +
+                        seen += ` / Lu ${recognizedStart === null ? 'inconnu' : format(recognizedStart)}` +
                             `～${recognizedEnd === null ? 'inconnu' : format(recognizedEnd)}` +
-                            ` / 期待 ${format(item.out[0])}～${format(item.out[1])}` +
-                            ` / 取消状態 ${state.cancelled}`;
+                            ` / Attendu ${format(item.out[0])}～${format(item.out[1])}` +
+                            ` / Annulé : ${state.cancelled}`;
                         return correct;
                     }, `Application des modifications du ${item.date}`);
 
@@ -591,7 +591,7 @@
                     selects.some(select => select.disabled)
                 ) {
                     fail(
-                        '対象日と編集欄が一致しないか、編集できません。'
+                        'La date ne correspond pas au formulaire, ou la modification est impossible.'
                     );
                 }
 
@@ -823,7 +823,7 @@
     if(Number.isFinite(span) && span>=750) return {minutes:90,source:'auto'};
     return {minutes:RIE_DEFAULT_REST_MIN,source:'default'};
   }
-  const jpDays = ['日', '月', '火', '水', '木', '金', '土'];
+  const jpDays = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
 
   const visible = el => !!el && el.getClientRects().length > 0 &&
     getComputedStyle(el).visibility !== 'hidden';
@@ -901,7 +901,7 @@
       const m = /^(\d{1,2})月(\d{1,2})日/.exec(mark);
       if (+m[1] !== +month.slice(5)) throw Error('La date du tableau ne correspond pas au mois affiché.');
       if (row.cells.length !== t.width || [...row.cells].some(c => c.colSpan !== 1 || c.rowSpan !== 1))
-        throw Error(`${mark} の表構造が異なります。`);
+        throw Error(`Structure du tableau inattendue pour ${mark}.`);
       const day = +m[2];
       if (result.has(day)) throw Error(`Jour ${day} en double.`);
       const [actualIn, actualOut, requestIn, requestOut, state] =
@@ -1046,13 +1046,13 @@
       select.style.cssText='min-width:100px;padding:8px;font-size:14px;max-width:45%';
       for(let day=1;day<=daysInMonth;day++) {
         const op=document.createElement('option');
-        op.value=String(day);op.textContent=day+'日';select.append(op);
+        op.value=String(day);op.textContent='Jour '+day;select.append(op);
       }
       const add=button('Ajouter un congé',()=>{
         const day=Number(select.value);
         const entry=raw.records.get(day);
         if(entry && entry.start!==null && entry.end!==null &&
-           !confirm(day+'日は勤務時刻が入力されています。年休の二重加算はしませんが、指定しますか？'))return;
+           !confirm('Jour '+day+' : des heures sont déjà enregistrées. Aucun double comptage des congés. Confirmer ?'))return;
         saved[day]=true;
         localStorage.setItem(annualKey(raw.month,person),JSON.stringify(saved));
         showSelected();
@@ -1068,8 +1068,8 @@
         if(!sorted.length) {current.textContent='Aucun congé sélectionné';return;}
         for(const day of sorted) {
           const chip=document.createElement('button');chip.type='button';
-          chip.textContent=day+'日 年休 ×';
-          chip.title=day+'日の年休指定を解除';
+          chip.textContent='Jour '+day+' : congé ×';
+          chip.title='Retirer le congé du jour '+day;
           chip.style.cssText='border:1px solid #087f8c;color:#075e68;background:#eef9fa;border-radius:15px;padding:5px 9px;cursor:pointer';
           chip.onclick=()=>{
             delete saved[day];
@@ -1093,7 +1093,7 @@
       area.replaceChildren();
       area.style.display = 'block';
       const heading = document.createElement('div');
-      heading.textContent = `${raw.month}／休憩時間を日別に選択（変更は自動保存）`;
+      heading.textContent = `${raw.month} / Pauses par jour (enregistrement automatique)`;
       heading.style.cssText = 'font-weight:bold;margin:8px 0';
       area.append(heading);
       const days = [...raw.records].filter(([, r]) => r.start !== null && r.end !== null)
@@ -1104,12 +1104,12 @@
         const span = entry.end - entry.start;
         const hint = document.createElement('span');
         const automatic=resolveDailyRest(span,{},day);
-        hint.textContent = `${day}日 ${timeString(entry.start)}〜${timeString(entry.end)}` +
+        hint.textContent = `Jour ${day} : ${timeString(entry.start)}–${timeString(entry.end)}` +
           (automatic.source==='auto'?'(pause automatique de 1 h 30)':'');
         const select = document.createElement('select');
         select.style.cssText = 'padding:5px;min-width:128px;font-size:14px';
-        const options = [['', `自動 ${fmt(automatic.minutes)}時間`], ['0','0時間'],['30','0.5時間'],
-          ['60','1時間'],['90','1.5時間'],['120','2時間'],['150','2.5時間'],['180','3時間']];
+        const options = [['', `Auto : ${fmt(automatic.minutes)} h`], ['0','0 h'],['30','0,5 h'],
+          ['60','1 h'],['90','1,5 h'],['120','2 h'],['150','2,5 h'],['180','3 h']];
         for (const [v, label] of options) {
           const option = document.createElement('option'); option.value = v;option.textContent = label;
           select.append(option);
@@ -1122,7 +1122,7 @@
         });
         line.append(hint, select);area.append(line);
       }
-      if (!days.length) throw Error('勤務日を読み取れませんでした。');
+      if (!days.length) throw Error('Aucun jour travaillé détecté.');
       const note = document.createElement('div');
       note.textContent = 'Pause normale : 1 h. Dès 12 h 30 de présence : 1 h 30 automatique. Les choix manuels sont prioritaires et enregistrés.';
       note.style.cssText='font-size:12px;margin:8px 0';area.append(note);
@@ -1150,7 +1150,7 @@
       const annualRequested=!!(annualDays[day] || (entry && entry.annualTagged));
       const credited=annualRequested && !accepted;
       if(annualRequested && accepted)
-        raw.warnings.push(day+'日：勤務時間と年休が重複。年休の加算を保留しました');
+        raw.warnings.push('Jour '+day+' : travail et congé se chevauchent, congé non ajouté');
       // 年休は本人が設定した所定実働時間と同じ時間を計上する（6hなら6h、7.5hなら7.5h）。
       const actual=accepted ? working : (credited ? base : null);
       const basic=accepted ? base : (credited ? base : null);
@@ -1256,7 +1256,7 @@
           // 最下段の備考欄「年休」はこれまでどおり維持する。
           ctx.fillStyle = '#155ad7';
           ctx.font = 'bold 55px sans-serif';
-          ctx.fillText(ri === 2 ? '年' : '休', cellX, centerY, cw - 10);
+          ctx.fillText(ri === 2 ? 'C' : 'P', cellX, centerY, cw - 10);
           ctx.fillStyle = '#111';
         } else {
           ctx.font = 'bold 27px sans-serif';
